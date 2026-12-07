@@ -1,20 +1,21 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>薪水分配 50/30/20</title>
-<meta name="claude:search" content="依 50/30/20 法則分配每月薪水的試算工具，可切換中文與英文，並可列印。輸入實領薪水，用滑桿調整必要支出與想要支出的各個項目，即時看到儲蓄率、各類別是否超出目標，以及一年可存下的金額。全黑介面，藍、粉、綠三色分別代表必要、想要與儲蓄，類似個人預算表或記帳計算機。">
+<meta name="claude:search" content="依 50/30/20 法則分配每月薪水的試算工具，可切換中文與英文、暗黑與一般模式，並可列印成一頁。輸入實領薪水，用滑桿調整必要支出與想要支出的各個項目，即時看到儲蓄率、各類別是否超出目標，以及一年可存下的金額。藍、粉、綠三色分別代表必要、想要與儲蓄，類似個人預算表或記帳計算機。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a calm personal money tool
    IDEA a pay slip split into three envelopes, needs / wants / savings
    PICTURE one full-width bar of the whole salary, cut into three, with target ticks at 50% and 80%
-   COLOUR pure black ground in both themes, white ink, blue needs, pink wants, green savings, red when over
+   COLOUR dark: pure black ground; light: pure white; blue needs, pink wants, green savings, red when over
    TYPE Inter for figures + Noto Sans TC for text
    LAYOUT toolbar, salary + live result on top, the bar, then two category panels; one column on phones */
-:root{color-scheme:dark;--bg:#000;--panel:#0b0b0c;--line:#1e1e21;--ink:#f4f4f5;--mute:#9a9aa2;--need:#8db4ff;--want:#ff9fbf;--save:#5fe3a1;--bad:#ff6b6b}
+:root{color-scheme:dark;--bg:#000;--panel:#0b0b0c;--field:#000;--line:#1e1e21;--edge:#2a2a2e;--edge2:#55555c;--ink:#f4f4f5;--soft:#d4d4d8;--mute:#9a9aa2;--track:#161618;--need:#8db4ff;--want:#ff9fbf;--save:#5fe3a1;--bad:#ff6b6b;--bad2:#b33;--warn:#e0a83a;--onseg:#000;--thumb:#fff;--thumbin:#000;--tickline:#ffffff88}
+:root[data-mode=light]{color-scheme:light;--bg:#fff;--panel:#f5f5f6;--field:#fff;--line:#e4e4e7;--edge:#d4d4d8;--edge2:#9a9aa2;--ink:#0a0a0a;--soft:#27272a;--mute:#63636b;--track:#e4e4e7;--need:#2f6fe0;--want:#d6457a;--save:#12965a;--bad:#d93636;--bad2:#a32020;--warn:#b7791f;--onseg:#fff;--thumb:#0a0a0a;--thumbin:#fff;--tickline:#00000077}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
@@ -24,23 +25,27 @@ body{font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="wrap">
 
 <style>
-.bar-top{display:flex;justify-content:flex-end;gap:8px;margin-bottom:18px}
-.btn{background:#000;color:var(--ink);border:1px solid #2a2a2e;border-radius:999px;padding:0 16px;height:40px;font:500 14px Inter,"Noto Sans TC",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-.btn:hover{border-color:#55555c}
+.bar-top{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-bottom:18px}
+.btn{background:var(--field);color:var(--ink);border:1px solid var(--edge);border-radius:999px;padding:0 16px;height:40px;font:500 14px Inter,"Noto Sans TC",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--edge2)}
 .btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
-.seg2{display:inline-flex;border:1px solid #2a2a2e;border-radius:999px;padding:3px;height:40px}
+.seg2{display:inline-flex;border:1px solid var(--edge);border-radius:999px;padding:3px;height:40px}
 .seg2 button{background:none;border:0;color:var(--mute);border-radius:999px;padding:0 14px;font:500 14px Inter,"Noto Sans TC",sans-serif;cursor:pointer}
-.seg2 button[aria-pressed=true]{background:var(--ink);color:#000}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg2 button:focus-visible{outline:2px solid var(--ink)}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:700;text-wrap:balance}
 .sub{color:var(--mute);margin:0 0 28px;max-width:70ch}
 .pdate{display:none}
 </style>
 <div class="bar-top">
+  <div class="seg2" role="group" aria-label="Theme">
+    <button type="button" id="mdark" aria-pressed="true" data-i="dark"></button>
+    <button type="button" id="mlight" aria-pressed="false" data-i="light"></button>
+  </div>
   <div class="seg2" role="group" aria-label="Language">
     <button type="button" id="lzh" aria-pressed="true">中文</button>
     <button type="button" id="len" aria-pressed="false">EN</button>
@@ -52,23 +57,22 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0
 <p class="pdate" id="pdate"></p>
 
 <style>
-.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-bottom:16px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;margin-bottom:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
 label.l{display:block;color:var(--mute);font-size:14px;margin-bottom:10px}
-.money{display:flex;align-items:center;gap:8px;background:#000;border:1px solid #2a2a2e;border-radius:12px;padding:0 14px;height:56px}
+.money{display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid var(--edge);border-radius:12px;padding:0 14px;height:56px}
 .money:focus-within{border-color:var(--ink)}
 .money span{color:var(--mute);font-size:15px}
 .money input{flex:1;background:none;border:0;color:var(--ink);font:600 24px Inter,sans-serif;outline:none;width:100%}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .presets .btn{height:36px;padding:0 14px}
-.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.res div{padding:4px 10px;border-left:1px solid var(--line)}
-.res div:first-child{border-left:0;padding-left:0}
-.res small{display:block;color:var(--mute);font-size:13px}
-.res b{display:block;font:700 clamp(22px,3vw,32px)/1.2 Inter,sans-serif;margin-top:4px}
-.verdict{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:#d4d4d8}
-@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){.res{grid-template-columns:minmax(0,1fr)}.res div{border-left:0;padding:6px 0;border-top:1px solid var(--line)}.res div:first-child{border-top:0}}
+.rescard{container-type:inline-size}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:14px 18px}
+.res div{display:flex;flex-direction:column;gap:4px}
+.res small{color:var(--mute);font-size:13px;line-height:1.3}
+.res b{font:700 clamp(20px,5.2cqi,30px)/1.15 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.verdict{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.res b{font-size:clamp(22px,6.5cqi,32px)}}
 </style>
 <div class="top">
   <div class="card">
@@ -76,11 +80,11 @@ label.l{display:block;color:var(--mute);font-size:14px;margin-bottom:10px}
     <div class="money"><span>NT$</span><input id="salary" inputmode="numeric" autocomplete="off"></div>
     <div class="presets" id="presets"></div>
   </div>
-  <div class="card">
+  <div class="card rescard">
     <div class="res">
-      <div><small data-i="rSpend"></small><b class="num" id="rSpend"></b></div>
-      <div><small data-i="rSave"></small><b class="num" id="rSave"></b></div>
-      <div><small data-i="rRate"></small><b class="num" id="rRate"></b></div>
+      <div><small data-i="rSpend"></small><b id="rSpend"></b></div>
+      <div><small data-i="rSave"></small><b id="rSave"></b></div>
+      <div><small data-i="rRate"></small><b id="rRate"></b></div>
     </div>
     <p class="verdict" id="verdict"></p>
   </div>
@@ -89,13 +93,13 @@ label.l{display:block;color:var(--mute);font-size:14px;margin-bottom:10px}
 <style>
 .alloc{margin-bottom:16px}
 .alloc h2{font-size:18px;margin:0 0 14px;font-weight:600}
-.bar{position:relative;display:flex;height:44px;border-radius:12px;overflow:hidden;background:#141416}
-.seg{height:100%;transition:width .35s ease;display:flex;align-items:center;padding:0 10px;color:#000;font:600 13px Inter,sans-serif;white-space:nowrap;overflow:hidden}
-.seg.need{background:var(--need)}.seg.want{background:var(--want)}.seg.save{background:var(--save)}.seg.over{background:repeating-linear-gradient(135deg,var(--bad) 0 6px,#b33 6px 12px)}
+.bar{position:relative;display:flex;height:44px;border-radius:12px;overflow:hidden;background:var(--track)}
+.seg{height:100%;transition:width .35s ease;display:flex;align-items:center;padding:0 10px;color:var(--onseg);font:600 13px Inter,sans-serif;white-space:nowrap;overflow:hidden}
+.seg.need{background:var(--need)}.seg.want{background:var(--want)}.seg.save{background:var(--save)}.seg.over{background:repeating-linear-gradient(135deg,var(--bad) 0 6px,var(--bad2) 6px 12px)}
 .ticks{position:relative;height:26px;margin-top:6px}
 .tick{position:absolute;top:0;transform:translateX(-50%);font-size:13px;color:var(--mute);white-space:nowrap}
-.tick::before{content:"";position:absolute;left:50%;top:-50px;height:50px;border-left:1px dashed #ffffff88}
-.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:#d4d4d8;margin-top:6px}
+.tick::before{content:"";position:absolute;left:50%;top:-50px;height:50px;border-left:1px dashed var(--tickline)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--soft);margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 </style>
 <section class="card alloc">
@@ -111,24 +115,24 @@ label.l{display:block;color:var(--mute);font-size:14px;margin-bottom:10px}
 .cat h3{margin:0;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}
 .cat h3 i{width:12px;height:12px;border-radius:50%;flex:none}
 .cat .tot{font:700 20px Inter,sans-serif}
-.meter{height:8px;background:#161618;border-radius:99px;position:relative;margin:10px 0 6px;overflow:hidden}
+.meter{height:8px;background:var(--track);border-radius:99px;position:relative;margin:10px 0 6px;overflow:hidden}
 .meter span{position:absolute;inset:0 auto 0 0;border-radius:99px;transition:width .35s ease}
 .status{font-size:14px;color:var(--mute);margin-bottom:14px}
 .status b{font-weight:600}
 .items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px}
-.item .name{grid-column:1/3;background:none;border:0;border-bottom:1px solid transparent;color:#d4d4d8;font:15px "Noto Sans TC",Inter,sans-serif;padding:4px 0;outline:none}
-.item .name:hover,.item .name:focus{border-bottom-color:#3a3a3f}
-.del{background:none;border:0;color:#6b6b73;width:44px;height:36px;font-size:20px;cursor:pointer;border-radius:8px}
+.item .name{grid-column:1/3;background:none;border:0;border-bottom:1px solid transparent;color:var(--soft);font:15px "Noto Sans TC",Inter,sans-serif;padding:4px 0;outline:none}
+.item .name:hover,.item .name:focus{border-bottom-color:var(--edge2)}
+.del{background:none;border:0;color:var(--mute);width:44px;height:36px;font-size:20px;cursor:pointer;border-radius:8px}
 .del:hover{color:var(--bad)}
 .del:focus-visible{outline:2px solid var(--ink)}
 input[type=range]{grid-column:1/2;-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--c) var(--p),#2a2a2e var(--p))}
-input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--c) var(--p),#2a2a2e var(--p))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#000;border:3px solid #fff;margin-top:-9px}
-input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#000;border:3px solid #fff}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--c) var(--p),var(--edge) var(--p))}
+input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--c) var(--p),var(--edge) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--thumbin);border:3px solid var(--thumb);margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--thumbin);border:3px solid var(--thumb)}
 input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
-.amt{grid-column:2/4;display:flex;align-items:center;gap:6px;background:#000;border:1px solid #2a2a2e;border-radius:10px;padding:0 10px;height:40px;width:9.5em}
+.amt{grid-column:2/4;display:flex;align-items:center;gap:6px;background:var(--field);border:1px solid var(--edge);border-radius:10px;padding:0 10px;height:40px;width:9.5em}
 .amt:focus-within{border-color:var(--ink)}
 .amt span{color:var(--mute);font-size:13px}
 .amt input{width:100%;background:none;border:0;color:var(--ink);font:600 16px Inter,sans-serif;text-align:right;outline:none}
@@ -146,27 +150,34 @@ input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:2px;
 </div>
 
 <style>
+/* print layout: fixed A4 width, compact, scaled by --pz to fit one page; colours follow current mode */
+html.pm .wrap{width:794px;max-width:none;margin:0;padding:30px 32px}
+html.pm .bar-top,html.pm .presets,html.pm .foot,html.pm .del,html.pm .add,html.pm input[type=range]{display:none!important}
+html.pm .pdate{display:block;color:var(--mute);font-size:13px;margin:-14px 0 14px}
+html.pm h1{font-size:30px}
+html.pm .sub{margin-bottom:20px;font-size:14px}
+html.pm .card{border-radius:12px;padding:14px 16px}
+html.pm .top{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;margin-bottom:12px}
+html.pm .res{grid-template-columns:repeat(3,minmax(0,1fr))}
+html.pm .res b{font-size:22px}
+html.pm .verdict{font-size:13px;margin-top:10px;padding-top:10px}
+html.pm .money{height:44px}
+html.pm .alloc{margin-bottom:12px}
+html.pm .cats{gap:12px}
+html.pm .status{margin-bottom:8px}
+html.pm .items{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 28px}
+html.pm .item{grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:2px 0}
+html.pm .item .name{grid-column:1/2;font-size:14px}
+html.pm .amt{grid-column:2/3;border:0;height:auto;width:auto;padding:0;background:none}
+html.pm .amt input{font-size:14px;width:5.5em}
+html.pm .seg,html.pm .meter span{transition:none}
 @media print{
-  @page{margin:14mm}
-  :root{--bg:#fff;--panel:#fff;--line:#d4d4d8;--ink:#111;--mute:#555}
-  html,body{background:#fff!important;color:#111}
+  @page{size:A4;margin:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .wrap{max-width:none;padding:0}
+  html,body{background:var(--bg)!important;min-height:100%}
   .bar-top,.presets,.foot,.del,.add,input[type=range]{display:none!important}
-  .pdate{display:block;color:#555;font-size:13px;margin:-18px 0 18px}
-  .sub{margin-bottom:24px}
-  .card{border-radius:10px;padding:14px 16px;break-inside:avoid}
-  .money,.amt{border-color:#ccc;background:#fff}
-  .money input,.amt input,.item .name{color:#111}
-  .verdict,.legend,.item .name{color:#222}
-  .meter,.bar{background:#eee}
-  .tick::before{border-left-color:#0007}
-  .seg,.meter span{transition:none}
-  .top{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
-  .items{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
-  .item{grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid #eee;padding-bottom:4px}
-  .item .name{grid-column:1/2}
-  .amt{grid-column:2/3;border:0;height:auto;width:auto;padding:0}
+  .wrap{zoom:var(--pz,1);margin:0 auto}
+  .card{break-inside:avoid}
 }
 </style>
 
@@ -178,7 +189,7 @@ const T={
     title:'每月薪水怎麼分：50/30/20',
     sub:'必要支出 50%、想要支出 30%、儲蓄與投資 20%。調整下方項目，比例即時更新。',
     salary:'每月實領薪水',rSpend:'每月總支出',rSave:'可儲蓄與投資',rRate:'儲蓄率（目標 20%）',
-    allocH:'整份薪水的去向',print:'列印',reset:'重設為示範資料',
+    allocH:'整份薪水的去向',print:'列印',reset:'重設為示範資料',dark:'暗黑',light:'一般',
     foot:'預設金額為示範資料。輸入的內容只會儲存在這個瀏覽器。本工具僅供參考，不構成理財建議。',
     need:'必要生活支出',want:'想要與彈性消費',tgt:p=>`（目標 ${p}%）`,
     lNeed:'必要',lWant:'想要',lSave:'儲蓄',lOver:'超支',
@@ -201,8 +212,8 @@ const T={
   en:{
     title:'Splitting your monthly pay: 50/30/20',
     sub:'50% on needs, 30% on wants, 20% to savings and investing. Adjust the items below and the split updates instantly.',
-    salary:'Monthly take-home pay',rSpend:'Total monthly spending',rSave:'Left to save & invest',rRate:'Savings rate (target 20%)',
-    allocH:'Where your whole paycheck goes',print:'Print',reset:'Reset to sample data',
+    salary:'Monthly take-home pay',rSpend:'Total spending',rSave:'Left to save & invest',rRate:'Savings rate (target 20%)',
+    allocH:'Where your whole paycheck goes',print:'Print',reset:'Reset to sample data',dark:'Dark',light:'Light',
     foot:'Default amounts are sample data. Your entries are saved only in this browser. For reference only, not financial advice.',
     need:'Needs',want:'Wants & flexible spending',tgt:p=>` (target ${p}%)`,
     lNeed:'Needs',lWant:'Wants',lSave:'Savings',lOver:'Overspent',
@@ -229,8 +240,9 @@ const DEMO={salary:45000,items:[
   {cat:'need',key:'commute',amt:1500},{cat:'need',key:'ins',amt:2500},
   {cat:'want',key:'fun',amt:5000},{cat:'want',key:'shop',amt:3500},{cat:'want',key:'travel',amt:3000}
 ]};
-const KEY='salary-503020-v2',LKEY='salary-503020-lang';
-let uid=0,L='zh';
+const KEY='salary-503020-v2',LKEY='salary-503020-lang',MKEY='salary-503020-mode';
+const root=document.documentElement;
+let uid=0,L='zh',M='dark';
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const nt=n=>(n<0?'−':'')+'NT$'+fmt(Math.abs(n));
 const pct=x=>(Math.round(x*1000)/10).toString().replace(/\.0$/,'')+'%';
@@ -242,6 +254,7 @@ let S;
 function clone(o){return {salary:o.salary,items:o.items.map(i=>({id:++uid,cat:i.cat,key:i.key||null,name:i.name||'',amt:i.amt}))}}
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&Array.isArray(o.items))S=clone(o)}}catch(e){}
 try{const l=localStorage.getItem(LKEY);if(l==='en'||l==='zh')L=l;else if(!/^zh/i.test(navigator.language||''))L='en'}catch(e){}
+try{const m=localStorage.getItem(MKEY);if(m==='light'||m==='dark')M=m}catch(e){}
 if(!S)S=clone(DEMO);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({salary:S.salary,items:S.items}))}catch(e){}};
 
@@ -252,9 +265,14 @@ $('presets').innerHTML=[30000,45000,60000,80000].map(v=>`<button class="btn" typ
 function sum(k){return S.items.filter(i=>i.cat===k).reduce((a,i)=>a+i.amt,0)}
 function maxFor(i){return Math.max(1000,Math.ceil(Math.max(S.salary*.6,i.amt)/1000)*1000)}
 
+function applyMode(){
+  root.dataset.mode=M;
+  $('mdark').setAttribute('aria-pressed',M==='dark');
+  $('mlight').setAttribute('aria-pressed',M==='light');
+}
 function applyLang(){
   const t=tr();
-  document.documentElement.lang=L==='zh'?'zh-Hant':'en';
+  root.lang=L==='zh'?'zh-Hant':'en';
   document.title=t.docTitle;
   document.querySelectorAll('[data-i]').forEach(el=>{el.textContent=t[el.dataset.i]});
   $('lzh').setAttribute('aria-pressed',L==='zh');
@@ -298,7 +316,7 @@ function update(){
   $('rSave').textContent=nt(sv);
   $('rSave').style.color=sv<0?'var(--bad)':rate>=.2?'var(--save)':'var(--ink)';
   $('rRate').textContent=sal>0?pct(rate):'—';
-  $('rRate').style.color=rate<0?'var(--bad)':rate>=.2?'var(--save)':'#e0a83a';
+  $('rRate').style.color=rate<0?'var(--bad)':rate>=.2?'var(--save)':'var(--warn)';
 
   const base=Math.max(sal,spend)||1;
   const segs=[['need',need],['want',want],[sv<0?'over':'save',Math.abs(sv)]];
@@ -338,14 +356,28 @@ function update(){
   save();
 }
 
-function setLang(l){L=l;try{localStorage.setItem(LKEY,l)}catch(e){}applyLang()}
-$('lzh').addEventListener('click',()=>setLang('zh'));
-$('len').addEventListener('click',()=>setLang('en'));
-$('print').addEventListener('click',()=>{
+// print: lay out at A4 width, measure, scale to fit one page
+const PAGE_H=1110; // A4 height at 96dpi is ~1123px; keep a small safety margin
+function preparePrint(){
   const d=new Date();
   $('pdate').textContent=tr().printed(d.toLocaleDateString(L==='zh'?'zh-TW':'en-US',{year:'numeric',month:'long',day:'numeric'}));
-  try{window.print()}catch(e){}
-});
+  root.classList.add('pm');
+  const h=$('wrap').scrollHeight;
+  root.style.setProperty('--pz',Math.min(1,PAGE_H/h).toFixed(3));
+}
+function endPrint(){root.classList.remove('pm');root.style.removeProperty('--pz')}
+let printing=false;
+window.addEventListener('beforeprint',()=>{printing=true;preparePrint()});
+window.addEventListener('afterprint',()=>{printing=false;endPrint()});
+// if the browser blocks printing, beforeprint never fires: restore the screen layout
+$('print').addEventListener('click',()=>{preparePrint();try{window.print()}catch(e){}setTimeout(()=>{if(!printing)endPrint()},300)});
+
+function setLang(l){L=l;try{localStorage.setItem(LKEY,l)}catch(e){}applyLang()}
+function setMode(m){M=m;try{localStorage.setItem(MKEY,m)}catch(e){}applyMode()}
+$('lzh').addEventListener('click',()=>setLang('zh'));
+$('len').addEventListener('click',()=>setLang('en'));
+$('mdark').addEventListener('click',()=>setMode('dark'));
+$('mlight').addEventListener('click',()=>setMode('light'));
 
 salEl.addEventListener('input',()=>{S.salary=digits(salEl.value);salEl.value=S.salary?fmt(S.salary):'';S.items.forEach(i=>syncItem(i));update()});
 salEl.addEventListener('blur',update);
@@ -368,7 +400,7 @@ $('cats').addEventListener('click',e=>{
 });
 $('reset').addEventListener('click',()=>{S=clone(DEMO);renderCats();update()});
 
-applyLang();
+applyMode();applyLang();
 }
 </script>
 </body>
