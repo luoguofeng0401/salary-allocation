@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>薪水分配 50/30/20</title>
+<meta name="claude:search" content="依 50/30/20 法則分配每月薪水的試算工具，可切換中文與英文，並可列印。輸入實領薪水，用滑桿調整必要支出與想要支出的各個項目，即時看到儲蓄率、各類別是否超出目標，以及一年可存下的金額。全黑介面，藍、粉、綠三色分別代表必要、想要與儲蓄，類似個人預算表或記帳計算機。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm personal money tool
+   IDEA a pay slip split into three envelopes, needs / wants / savings
+   PICTURE one full-width bar of the whole salary, cut into three, with target ticks at 50% and 80%
+   COLOUR pure black ground in both themes, white ink, blue needs, pink wants, green savings, red when over
+   TYPE Inter for figures + Noto Sans TC for text
+   LAYOUT toolbar, salary + live result on top, the bar, then two category panels; one column on phones */
+:root{color-scheme:dark;--bg:#000;--panel:#0b0b0c;--line:#1e1e21;--ink:#f4f4f5;--mute:#9a9aa2;--need:#8db4ff;--want:#ff9fbf;--save:#5fe3a1;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,3.5vw,40px) max(4vw,16px) 56px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.bar-top{display:flex;justify-content:flex-end;gap:8px;margin-bottom:18px}
+.btn{background:#000;color:var(--ink);border:1px solid #2a2a2e;border-radius:999px;padding:0 16px;height:40px;font:500 14px Inter,"Noto Sans TC",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:#55555c}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.seg2{display:inline-flex;border:1px solid #2a2a2e;border-radius:999px;padding:3px;height:40px}
+.seg2 button{background:none;border:0;color:var(--mute);border-radius:999px;padding:0 14px;font:500 14px Inter,"Noto Sans TC",sans-serif;cursor:pointer}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:#000}
+.seg2 button:focus-visible{outline:2px solid var(--ink)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 28px;max-width:70ch}
+.pdate{display:none}
+</style>
+<div class="bar-top">
+  <div class="seg2" role="group" aria-label="Language">
+    <button type="button" id="lzh" aria-pressed="true">中文</button>
+    <button type="button" id="len" aria-pressed="false">EN</button>
+  </div>
+  <button class="btn" type="button" id="print"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z"/></svg><span data-i="print"></span></button>
+</div>
+<h1 data-i="title"></h1>
+<p class="sub" data-i="sub"></p>
+<p class="pdate" id="pdate"></p>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+label.l{display:block;color:var(--mute);font-size:14px;margin-bottom:10px}
+.money{display:flex;align-items:center;gap:8px;background:#000;border:1px solid #2a2a2e;border-radius:12px;padding:0 14px;height:56px}
+.money:focus-within{border-color:var(--ink)}
+.money span{color:var(--mute);font-size:15px}
+.money input{flex:1;background:none;border:0;color:var(--ink);font:600 24px Inter,sans-serif;outline:none;width:100%}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets .btn{height:36px;padding:0 14px}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.res div{padding:4px 10px;border-left:1px solid var(--line)}
+.res div:first-child{border-left:0;padding-left:0}
+.res small{display:block;color:var(--mute);font-size:13px}
+.res b{display:block;font:700 clamp(22px,3vw,32px)/1.2 Inter,sans-serif;margin-top:4px}
+.verdict{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:#d4d4d8}
+@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.res{grid-template-columns:minmax(0,1fr)}.res div{border-left:0;padding:6px 0;border-top:1px solid var(--line)}.res div:first-child{border-top:0}}
+</style>
+<div class="top">
+  <div class="card">
+    <label class="l" for="salary" data-i="salary"></label>
+    <div class="money"><span>NT$</span><input id="salary" inputmode="numeric" autocomplete="off"></div>
+    <div class="presets" id="presets"></div>
+  </div>
+  <div class="card">
+    <div class="res">
+      <div><small data-i="rSpend"></small><b class="num" id="rSpend"></b></div>
+      <div><small data-i="rSave"></small><b class="num" id="rSave"></b></div>
+      <div><small data-i="rRate"></small><b class="num" id="rRate"></b></div>
+    </div>
+    <p class="verdict" id="verdict"></p>
+  </div>
+</div>
+
+<style>
+.alloc{margin-bottom:16px}
+.alloc h2{font-size:18px;margin:0 0 14px;font-weight:600}
+.bar{position:relative;display:flex;height:44px;border-radius:12px;overflow:hidden;background:#141416}
+.seg{height:100%;transition:width .35s ease;display:flex;align-items:center;padding:0 10px;color:#000;font:600 13px Inter,sans-serif;white-space:nowrap;overflow:hidden}
+.seg.need{background:var(--need)}.seg.want{background:var(--want)}.seg.save{background:var(--save)}.seg.over{background:repeating-linear-gradient(135deg,var(--bad) 0 6px,#b33 6px 12px)}
+.ticks{position:relative;height:26px;margin-top:6px}
+.tick{position:absolute;top:0;transform:translateX(-50%);font-size:13px;color:var(--mute);white-space:nowrap}
+.tick::before{content:"";position:absolute;left:50%;top:-50px;height:50px;border-left:1px dashed #ffffff88}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:#d4d4d8;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+</style>
+<section class="card alloc">
+  <h2 data-i="allocH"></h2>
+  <div class="bar" id="bar"></div>
+  <div class="ticks"><span class="tick" style="left:50%">50%</span><span class="tick" style="left:80%">80%</span></div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<style>
+.cats{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.cat header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:6px}
+.cat h3{margin:0;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}
+.cat h3 i{width:12px;height:12px;border-radius:50%;flex:none}
+.cat .tot{font:700 20px Inter,sans-serif}
+.meter{height:8px;background:#161618;border-radius:99px;position:relative;margin:10px 0 6px;overflow:hidden}
+.meter span{position:absolute;inset:0 auto 0 0;border-radius:99px;transition:width .35s ease}
+.status{font-size:14px;color:var(--mute);margin-bottom:14px}
+.status b{font-weight:600}
+.items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px}
+.item .name{grid-column:1/3;background:none;border:0;border-bottom:1px solid transparent;color:#d4d4d8;font:15px "Noto Sans TC",Inter,sans-serif;padding:4px 0;outline:none}
+.item .name:hover,.item .name:focus{border-bottom-color:#3a3a3f}
+.del{background:none;border:0;color:#6b6b73;width:44px;height:36px;font-size:20px;cursor:pointer;border-radius:8px}
+.del:hover{color:var(--bad)}
+.del:focus-visible{outline:2px solid var(--ink)}
+input[type=range]{grid-column:1/2;-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--c) var(--p),#2a2a2e var(--p))}
+input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--c) var(--p),#2a2a2e var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#000;border:3px solid #fff;margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#000;border:3px solid #fff}
+input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+.amt{grid-column:2/4;display:flex;align-items:center;gap:6px;background:#000;border:1px solid #2a2a2e;border-radius:10px;padding:0 10px;height:40px;width:9.5em}
+.amt:focus-within{border-color:var(--ink)}
+.amt span{color:var(--mute);font-size:13px}
+.amt input{width:100%;background:none;border:0;color:var(--ink);font:600 16px Inter,sans-serif;text-align:right;outline:none}
+.add{margin-top:14px}
+@media(max-width:720px){.items{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="cats" id="cats"></div>
+
+<style>
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;color:var(--mute);font-size:13px}
+</style>
+<div class="foot">
+  <span data-i="foot"></span>
+  <button class="btn" id="reset" type="button" data-i="reset"></button>
+</div>
+
+<style>
+@media print{
+  @page{margin:14mm}
+  :root{--bg:#fff;--panel:#fff;--line:#d4d4d8;--ink:#111;--mute:#555}
+  html,body{background:#fff!important;color:#111}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wrap{max-width:none;padding:0}
+  .bar-top,.presets,.foot,.del,.add,input[type=range]{display:none!important}
+  .pdate{display:block;color:#555;font-size:13px;margin:-18px 0 18px}
+  .sub{margin-bottom:24px}
+  .card{border-radius:10px;padding:14px 16px;break-inside:avoid}
+  .money,.amt{border-color:#ccc;background:#fff}
+  .money input,.amt input,.item .name{color:#111}
+  .verdict,.legend,.item .name{color:#222}
+  .meter,.bar{background:#eee}
+  .tick::before{border-left-color:#0007}
+  .seg,.meter span{transition:none}
+  .top{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+  .items{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
+  .item{grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid #eee;padding-bottom:4px}
+  .item .name{grid-column:1/2}
+  .amt{grid-column:2/3;border:0;height:auto;width:auto;padding:0}
+}
+</style>
+
+</div>
+<script>
+{
+const T={
+  zh:{
+    title:'每月薪水怎麼分：50/30/20',
+    sub:'必要支出 50%、想要支出 30%、儲蓄與投資 20%。調整下方項目，比例即時更新。',
+    salary:'每月實領薪水',rSpend:'每月總支出',rSave:'可儲蓄與投資',rRate:'儲蓄率（目標 20%）',
+    allocH:'整份薪水的去向',print:'列印',reset:'重設為示範資料',
+    foot:'預設金額為示範資料。輸入的內容只會儲存在這個瀏覽器。本工具僅供參考，不構成理財建議。',
+    need:'必要生活支出',want:'想要與彈性消費',tgt:p=>`（目標 ${p}%）`,
+    lNeed:'必要',lWant:'想要',lSave:'儲蓄',lOver:'超支',
+    add:'＋ 新增項目',del:n=>`刪除 ${n}`,nameAria:'項目名稱',amtAria:n=>`${n} 金額`,
+    share:(s,t)=>`占薪水 <b class="num">${s}</b>，目標上限 <span class="num">${t}</span> · `,
+    over:d=>`超出 <span class="num">${d}</span>`,room:d=>`還有 <span class="num">${d}</span> 空間`,
+    noSal:'請先輸入薪水',start:'輸入每月實領薪水後開始試算。',
+    deficit:d=>`支出比薪水多 ${d}，先從「想要」類別刪減，再檢查固定支出。`,
+    wOver:(d,r)=>`想要支出超出 ${d}，若壓回 30%，儲蓄率可到 ${r}`,
+    nOver:d=>`必要支出超出 ${d}，最常見的原因是房租，可考慮把房租控制在薪水的 30% 以內`,
+    allGood:(m,y)=>`三個類別都在目標內，每月可存 ${m}，一年約 ${y}`,
+    short:d=>`類別都沒超標，但儲蓄還差 ${d} 才到 20%`,
+    stillOk:r=>`儲蓄率仍有 ${r}，整體沒問題`,
+    sep:'；',end:'。',
+    ef:(a,n)=>` 照這個速度，存到 6 個月必要支出（${a}）的緊急預備金約需 ${n} 個月。`,
+    printed:d=>`列印日期：${d}`,
+    items:{rent:'房租與水電網路',food:'日常伙食',commute:'通勤交通',ins:'保險與電信',fun:'聚餐、咖啡與娛樂訂閱',shop:'購物治裝',travel:'旅遊基金',new:'新項目'},
+    docTitle:'薪水分配 50/30/20'
+  },
+  en:{
+    title:'Splitting your monthly pay: 50/30/20',
+    sub:'50% on needs, 30% on wants, 20% to savings and investing. Adjust the items below and the split updates instantly.',
+    salary:'Monthly take-home pay',rSpend:'Total monthly spending',rSave:'Left to save & invest',rRate:'Savings rate (target 20%)',
+    allocH:'Where your whole paycheck goes',print:'Print',reset:'Reset to sample data',
+    foot:'Default amounts are sample data. Your entries are saved only in this browser. For reference only, not financial advice.',
+    need:'Needs',want:'Wants & flexible spending',tgt:p=>` (target ${p}%)`,
+    lNeed:'Needs',lWant:'Wants',lSave:'Savings',lOver:'Overspent',
+    add:'+ Add item',del:n=>`Delete ${n}`,nameAria:'Item name',amtAria:n=>`${n} amount`,
+    share:(s,t)=>`<b class="num">${s}</b> of pay, target cap <span class="num">${t}</span> · `,
+    over:d=>`<span class="num">${d}</span> over`,room:d=>`<span class="num">${d}</span> left`,
+    noSal:'Enter your pay first',start:'Enter your monthly take-home pay to start.',
+    deficit:d=>`You spend ${d} more than you earn. Cut wants first, then review fixed costs.`,
+    wOver:(d,r)=>`Wants are ${d} over target; bringing them back to 30% lifts your savings rate to ${r}`,
+    nOver:d=>`Needs are ${d} over target; rent is the usual cause, so aim to keep it under 30% of pay`,
+    allGood:(m,y)=>`All categories are on target: you can save ${m} a month, about ${y} a year`,
+    short:d=>`No category is over, but savings are ${d} short of 20%`,
+    stillOk:r=>`your savings rate is still ${r}, so overall you're fine`,
+    sep:'; ',end:'.',
+    ef:(a,n)=>` At this pace, a 6-month emergency fund of needs (${a}) takes about ${n} month${n===1?'':'s'}.`,
+    printed:d=>`Printed ${d}`,
+    items:{rent:'Rent & utilities',food:'Groceries & meals',commute:'Commuting',ins:'Insurance & phone',fun:'Dining out, coffee & subscriptions',shop:'Shopping & clothes',travel:'Travel fund',new:'New item'},
+    docTitle:'Pay split 50/30/20'
+  }
+};
+const CATS=[{k:'need',t:50,c:'var(--need)'},{k:'want',t:30,c:'var(--want)'}];
+const DEMO={salary:45000,items:[
+  {cat:'need',key:'rent',amt:12000},{cat:'need',key:'food',amt:6000},
+  {cat:'need',key:'commute',amt:1500},{cat:'need',key:'ins',amt:2500},
+  {cat:'want',key:'fun',amt:5000},{cat:'want',key:'shop',amt:3500},{cat:'want',key:'travel',amt:3000}
+]};
+const KEY='salary-503020-v2',LKEY='salary-503020-lang';
+let uid=0,L='zh';
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const nt=n=>(n<0?'−':'')+'NT$'+fmt(Math.abs(n));
+const pct=x=>(Math.round(x*1000)/10).toString().replace(/\.0$/,'')+'%';
+const digits=s=>{const v=parseInt(String(s).replace(/[^\d]/g,''),10);return isNaN(v)?0:Math.min(v,99999999)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tr=()=>T[L];
+const nameOf=i=>i.key?tr().items[i.key]:i.name;
+let S;
+function clone(o){return {salary:o.salary,items:o.items.map(i=>({id:++uid,cat:i.cat,key:i.key||null,name:i.name||'',amt:i.amt}))}}
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&Array.isArray(o.items))S=clone(o)}}catch(e){}
+try{const l=localStorage.getItem(LKEY);if(l==='en'||l==='zh')L=l;else if(!/^zh/i.test(navigator.language||''))L='en'}catch(e){}
+if(!S)S=clone(DEMO);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({salary:S.salary,items:S.items}))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const salEl=$('salary');
+$('presets').innerHTML=[30000,45000,60000,80000].map(v=>`<button class="btn" type="button" data-v="${v}">${fmt(v)}</button>`).join('');
+
+function sum(k){return S.items.filter(i=>i.cat===k).reduce((a,i)=>a+i.amt,0)}
+function maxFor(i){return Math.max(1000,Math.ceil(Math.max(S.salary*.6,i.amt)/1000)*1000)}
+
+function applyLang(){
+  const t=tr();
+  document.documentElement.lang=L==='zh'?'zh-Hant':'en';
+  document.title=t.docTitle;
+  document.querySelectorAll('[data-i]').forEach(el=>{el.textContent=t[el.dataset.i]});
+  $('lzh').setAttribute('aria-pressed',L==='zh');
+  $('len').setAttribute('aria-pressed',L==='en');
+  renderCats();update();
+}
+
+function renderCats(){
+  const t=tr();
+  $('cats').innerHTML=CATS.map(c=>`
+  <section class="card cat" data-k="${c.k}" style="--c:${c.c}">
+    <header><h3><i style="background:${c.c}"></i>${t[c.k]}${t.tgt(c.t)}</h3><span class="tot num" data-tot></span></header>
+    <div class="meter"><span data-m></span></div>
+    <div class="status" data-st></div>
+    <div class="items">${S.items.filter(i=>i.cat===c.k).map(i=>{const n=esc(nameOf(i));return `
+      <div class="item" data-id="${i.id}">
+        <input class="name" value="${n}" aria-label="${t.nameAria}" maxlength="40">
+        <button class="del" type="button" aria-label="${esc(t.del(nameOf(i)))}">×</button>
+        <input type="range" min="0" step="100" aria-label="${esc(t.amtAria(nameOf(i)))}">
+        <div class="amt"><span>NT$</span><input inputmode="numeric" aria-label="${esc(t.amtAria(nameOf(i)))}"></div>
+      </div>`}).join('')}
+    </div>
+    <button class="btn add" type="button" data-add="${c.k}">${t.add}</button>
+  </section>`).join('');
+  S.items.forEach(i=>syncItem(i));
+}
+function syncItem(i,skip){
+  const row=document.querySelector(`.item[data-id="${i.id}"]`);if(!row)return;
+  const r=row.querySelector('input[type=range]'),x=row.querySelector('.amt input');
+  const m=maxFor(i);r.max=m;
+  if(skip!=='range')r.value=i.amt;
+  r.style.setProperty('--p',(i.amt/m*100)+'%');
+  if(skip!=='text')x.value=fmt(i.amt);
+}
+
+function update(){
+  const t=tr(),sal=S.salary,need=sum('need'),want=sum('want'),spend=need+want,sv=sal-spend;
+  const rate=sal>0?sv/sal:0;
+  if(document.activeElement!==salEl)salEl.value=fmt(sal);
+  $('rSpend').textContent=nt(spend);
+  $('rSave').textContent=nt(sv);
+  $('rSave').style.color=sv<0?'var(--bad)':rate>=.2?'var(--save)':'var(--ink)';
+  $('rRate').textContent=sal>0?pct(rate):'—';
+  $('rRate').style.color=rate<0?'var(--bad)':rate>=.2?'var(--save)':'#e0a83a';
+
+  const base=Math.max(sal,spend)||1;
+  const segs=[['need',need],['want',want],[sv<0?'over':'save',Math.abs(sv)]];
+  $('bar').innerHTML=segs.map(([k,v])=>{const w=v/base*100;return `<div class="seg ${k}" style="width:${w}%">${w>=9?Math.round(w)+'%':''}</div>`}).join('');
+  $('legend').innerHTML=[
+    ['var(--need)',t.lNeed,need],['var(--want)',t.lWant,want],
+    [sv<0?'var(--bad)':'var(--save)',sv<0?t.lOver:t.lSave,Math.abs(sv)]
+  ].map(([c,n,v])=>`<span><i style="background:${c}"></i>${n} <span class="num">${nt(v)}</span>${sal>0?` · ${pct(v/sal)}`:''}</span>`).join('');
+
+  for(const c of CATS){
+    const el=document.querySelector(`.cat[data-k="${c.k}"]`);if(!el)continue;
+    const v=sum(c.k),tgt=sal*c.t/100,diff=v-tgt,over=diff>0.5;
+    el.querySelector('[data-tot]').textContent=nt(v);
+    const m=el.querySelector('[data-m]');
+    m.style.width=Math.min(100,tgt>0?v/tgt*100:0)+'%';
+    m.style.background=over?'var(--bad)':c.c;
+    el.querySelector('[data-st]').innerHTML=sal>0
+      ?t.share(pct(v/sal),nt(tgt))+(over
+        ?`<b style="color:var(--bad)">${t.over(nt(diff))}</b>`
+        :`<b style="color:${c.c}">${t.room(nt(-diff))}</b>`)
+      :t.noSal;
+  }
+
+  let msg;
+  if(sal<=0)msg=t.start;
+  else if(sv<0)msg=t.deficit(nt(-sv));
+  else{
+    const oN=need-sal*.5,oW=want-sal*.3,parts=[];
+    if(oW>0.5)parts.push(t.wOver(nt(oW),pct((sv+oW)/sal)));
+    if(oN>0.5)parts.push(t.nOver(nt(oN)));
+    if(!parts.length)parts.push(rate>=.2?t.allGood(nt(sv),nt(sv*12)):t.short(nt(sal*.2-sv)));
+    else if(rate>=.2)parts.push(t.stillOk(pct(rate)));
+    msg=parts.join(t.sep)+t.end;
+    if(sv>0&&need>0)msg+=t.ef(nt(need*6),Math.ceil(need*6/sv));
+  }
+  $('verdict').textContent=msg;
+  save();
+}
+
+function setLang(l){L=l;try{localStorage.setItem(LKEY,l)}catch(e){}applyLang()}
+$('lzh').addEventListener('click',()=>setLang('zh'));
+$('len').addEventListener('click',()=>setLang('en'));
+$('print').addEventListener('click',()=>{
+  const d=new Date();
+  $('pdate').textContent=tr().printed(d.toLocaleDateString(L==='zh'?'zh-TW':'en-US',{year:'numeric',month:'long',day:'numeric'}));
+  try{window.print()}catch(e){}
+});
+
+salEl.addEventListener('input',()=>{S.salary=digits(salEl.value);salEl.value=S.salary?fmt(S.salary):'';S.items.forEach(i=>syncItem(i));update()});
+salEl.addEventListener('blur',update);
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.salary=+b.dataset.v;S.items.forEach(i=>syncItem(i));update()});
+$('cats').addEventListener('input',e=>{
+  const row=e.target.closest('.item');if(!row)return;
+  const i=S.items.find(x=>x.id==row.dataset.id);if(!i)return;
+  if(e.target.type==='range'){i.amt=+e.target.value;syncItem(i,'range')}
+  else if(e.target.classList.contains('name')){i.name=e.target.value;i.key=null;save();return}
+  else{i.amt=digits(e.target.value);e.target.value=i.amt?fmt(i.amt):'';syncItem(i,'text')}
+  update();
+});
+$('cats').addEventListener('focusout',e=>{if(e.target.closest('.amt')){const row=e.target.closest('.item');const i=S.items.find(x=>x.id==row.dataset.id);if(i)syncItem(i)}});
+$('cats').addEventListener('click',e=>{
+  const d=e.target.closest('.del');
+  if(d){const id=+d.closest('.item').dataset.id;S.items=S.items.filter(x=>x.id!==id);renderCats();update();return}
+  const a=e.target.closest('[data-add]');
+  if(a){const it={id:++uid,cat:a.dataset.add,key:'new',name:'',amt:0};S.items.push(it);renderCats();update();
+    const n=document.querySelector(`.item[data-id="${it.id}"] .name`);if(n){n.focus();n.select()}}
+});
+$('reset').addEventListener('click',()=>{S=clone(DEMO);renderCats();update()});
+
+applyLang();
+}
+</script>
+</body>
+</html>
