@@ -142,6 +142,50 @@ input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:2px;
 <div class="cats" id="cats"></div>
 
 <style>
+.grow{margin-top:16px}
+.grow h2{font-size:18px;margin:0 0 4px;font-weight:600}
+.grow .gsub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.gin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:12px 16px;margin-bottom:18px}
+.gin label{display:block;color:var(--mute);font-size:13px;margin-bottom:6px}
+.gin .money{height:44px}
+.gin .money input{font-size:18px}
+.gfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:10px 18px;margin-bottom:12px}
+.gfig small{display:block;color:var(--mute);font-size:13px}
+.gfig b{font:700 clamp(20px,3vw,26px)/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout{font-size:14px;color:var(--soft);min-height:22px;margin-bottom:6px}
+.fig{position:relative;height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.fig svg text{font:13px Inter,sans-serif;fill:var(--mute)}
+.glegend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--soft);margin-top:8px}
+.glegend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.gnote{color:var(--mute);font-size:13px;margin:10px 0 0}
+html.pm .grow{margin-top:12px}
+html.pm .fig{height:240px}
+html.pm .gin .money{height:36px}
+</style>
+<section class="card grow" id="grow">
+  <h2 data-i="growH"></h2>
+  <p class="gsub" id="gsub"></p>
+  <div class="gin">
+    <div><label for="rate" data-i="rateL"></label><div class="money"><input id="rate" inputmode="decimal" autocomplete="off"><span>%</span></div></div>
+    <div><label for="years" data-i="yearsL"></label><div class="money"><input id="years" inputmode="numeric" autocomplete="off"><span data-i="yrU"></span></div></div>
+    <div><label for="start" data-i="startL"></label><div class="money"><span>NT$</span><input id="start" inputmode="numeric" autocomplete="off"></div></div>
+  </div>
+  <div class="gfig">
+    <div><small id="gTotL"></small><b id="gTot" style="color:var(--save)"></b></div>
+    <div><small data-i="gPrinL"></small><b id="gPrin"></b></div>
+    <div><small data-i="gGainL"></small><b id="gGain"></b></div>
+  </div>
+  <div class="readout" id="readout"></div>
+  <div class="fig"><svg id="chart" role="img"></svg></div>
+  <div class="glegend">
+    <span><i style="background:color-mix(in srgb,var(--save) 45%,transparent);border:1px solid var(--save)"></i><span data-i="lTotal"></span></span>
+    <span><i style="background:var(--need)"></i><span data-i="lPrin"></span></span>
+  </div>
+  <p class="gnote" data-i="gnote"></p>
+</section>
+
+<style>
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;color:var(--mute);font-size:13px}
 </style>
 <div class="foot">
@@ -207,7 +251,16 @@ const T={
     ef:(a,n)=>` 照這個速度，存到 6 個月必要支出（${a}）的緊急預備金約需 ${n} 個月。`,
     printed:d=>`列印日期：${d}`,
     items:{rent:'房租與水電網路',food:'日常伙食',commute:'通勤交通',ins:'保險與電信',fun:'聚餐、咖啡與娛樂訂閱',shop:'購物治裝',travel:'旅遊基金',new:'新項目'},
-    docTitle:'薪水分配 50/30/20'
+    docTitle:'薪水分配 50/30/20',
+    growH:'儲蓄的財富累積',rateL:'投資年化報酬率',yearsL:'投資年數',yrU:'年',startL:'目前已有存款',
+    gsub:m=>`每月投入 ${m}（即上方的可儲蓄與投資金額），按月複利計算。`,
+    gsubNone:'目前沒有可儲蓄的金額，圖表只計算已有存款的成長。',
+    gTotL:n=>`${n} 年後總資產`,gPrinL:'累計投入本金',gGainL:'投資報酬',
+    lTotal:'本金＋投資報酬',lPrin:'累計投入本金',
+    read:(y,a,p)=>`第 ${y} 年：總資產 ${a}，其中本金 ${p}`,
+    yr:y=>`${y}年`,chartAria:'各年度財富累積曲線',
+    gnote:'假設報酬率每年固定、每月月底投入，未計入通膨、稅與手續費；實際投資報酬會有波動，數字僅供參考。',
+    compact:n=>n>=1e8?'NT$'+(n/1e8).toFixed(n>=1e9?0:1).replace(/\.0$/,'')+'億':n>=1e4?'NT$'+Math.round(n/1e4).toLocaleString('en-US')+'萬':'NT$'+fmt(n)
   },
   en:{
     title:'Splitting your monthly pay: 50/30/20',
@@ -231,11 +284,20 @@ const T={
     ef:(a,n)=>` At this pace, a 6-month emergency fund of needs (${a}) takes about ${n} month${n===1?'':'s'}.`,
     printed:d=>`Printed ${d}`,
     items:{rent:'Rent & utilities',food:'Groceries & meals',commute:'Commuting',ins:'Insurance & phone',fun:'Dining out, coffee & subscriptions',shop:'Shopping & clothes',travel:'Travel fund',new:'New item'},
-    docTitle:'Pay split 50/30/20'
+    docTitle:'Pay split 50/30/20',
+    growH:'How your savings grow',rateL:'Annual return',yearsL:'Years invested',yrU:'yrs',startL:'Current savings',
+    gsub:m=>`Investing ${m} a month (the amount left to save above), compounded monthly.`,
+    gsubNone:'Nothing is left to save each month, so the chart only grows your current savings.',
+    gTotL:n=>`Total after ${n} year${n===1?'':'s'}`,gPrinL:'Total contributed',gGainL:'Investment gains',
+    lTotal:'Contributions + returns',lPrin:'Total contributed',
+    read:(y,a,p)=>`Year ${y}: ${a} in total, of which ${p} contributed`,
+    yr:y=>`Y${y}`,chartAria:'Wealth growth by year',
+    gnote:'Assumes a fixed yearly return and deposits at the end of each month; ignores inflation, taxes and fees. Real returns vary, so treat this as an estimate.',
+    compact:n=>n>=1e9?'NT$'+(n/1e9).toFixed(1).replace(/\.0$/,'')+'B':n>=1e6?'NT$'+(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?'NT$'+Math.round(n/1e3)+'K':'NT$'+fmt(n)
   }
 };
 const CATS=[{k:'need',t:50,c:'var(--need)'},{k:'want',t:30,c:'var(--want)'}];
-const DEMO={salary:45000,items:[
+const DEMO={salary:45000,rate:6,years:30,start:0,items:[
   {cat:'need',key:'rent',amt:12000},{cat:'need',key:'food',amt:6000},
   {cat:'need',key:'commute',amt:1500},{cat:'need',key:'ins',amt:2500},
   {cat:'want',key:'fun',amt:5000},{cat:'want',key:'shop',amt:3500},{cat:'want',key:'travel',amt:3000}
@@ -251,12 +313,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const tr=()=>T[L];
 const nameOf=i=>i.key?tr().items[i.key]:i.name;
 let S;
-function clone(o){return {salary:o.salary,items:o.items.map(i=>({id:++uid,cat:i.cat,key:i.key||null,name:i.name||'',amt:i.amt}))}}
+function clone(o){return {salary:o.salary,rate:typeof o.rate==='number'?o.rate:6,years:o.years>0?o.years:30,start:o.start>0?o.start:0,items:o.items.map(i=>({id:++uid,cat:i.cat,key:i.key||null,name:i.name||'',amt:i.amt}))}}
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&Array.isArray(o.items))S=clone(o)}}catch(e){}
 try{const l=localStorage.getItem(LKEY);if(l==='en'||l==='zh')L=l;else if(!/^zh/i.test(navigator.language||''))L='en'}catch(e){}
 try{const m=localStorage.getItem(MKEY);if(m==='light'||m==='dark')M=m}catch(e){}
 if(!S)S=clone(DEMO);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({salary:S.salary,items:S.items}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({salary:S.salary,rate:S.rate,years:S.years,start:S.start,items:S.items}))}catch(e){}};
 
 const $=id=>document.getElementById(id);
 const salEl=$('salary');
@@ -353,8 +415,80 @@ function update(){
     if(sv>0&&need>0)msg+=t.ef(nt(need*6),Math.ceil(need*6/sv));
   }
   $('verdict').textContent=msg;
+  growth();
   save();
 }
+
+// ---- wealth growth ----
+const svgEl=$('chart');
+let PTS=[],hov=null,GL=60;
+function growth(){
+  const t=tr(),monthly=Math.max(0,S.salary-sum('need')-sum('want'));
+  const mr=Math.pow(1+S.rate/100,1/12)-1;
+  let bal=S.start,prin=S.start;PTS=[{y:0,a:bal,p:prin}];
+  for(let y=1;y<=S.years;y++){for(let m=0;m<12;m++){bal=bal*(1+mr)+monthly;prin+=monthly}PTS.push({y,a:bal,p:prin})}
+  const last=PTS[PTS.length-1];
+  if(document.activeElement!==$('rate'))$('rate').value=S.rate;
+  if(document.activeElement!==$('years'))$('years').value=S.years;
+  if(document.activeElement!==$('start'))$('start').value=fmt(S.start);
+  $('gsub').textContent=monthly>0?t.gsub(nt(monthly)):t.gsubNone;
+  $('gTotL').textContent=t.gTotL(S.years);
+  $('gTot').textContent=nt(last.a);
+  $('gPrin').textContent=nt(last.p);
+  $('gGain').textContent=nt(last.a-last.p);
+  svgEl.setAttribute('aria-label',t.chartAria);
+  draw();
+}
+function nice(max,n){
+  const raw=max/n,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),f=raw/mag;
+  return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*mag;
+}
+function draw(){
+  const t=tr(),W=svgEl.clientWidth,H=svgEl.clientHeight;
+  if(!W||!H||!PTS.length)return;
+  const R=16,Tp=12,B=28,Y=S.years;
+  const maxA=Math.max(1,...PTS.map(p=>p.a));
+  const step=nice(maxA,W<520?3:4),top=Math.ceil(maxA/step)*step;
+  let lw=0;for(let v=0;v<=top+1e-6;v+=step)lw=Math.max(lw,[...t.compact(v)].reduce((a,c)=>a+(c.charCodeAt(0)>255?13:7.6),0));
+  const L=GL=Math.ceil(lw)+14;
+  const x=y=>L+(W-L-R)*(Y?y/Y:0),yy=v=>Tp+(H-Tp-B)*(1-v/top);
+  let g='';
+  for(let v=0;v<=top+1e-6;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${yy(v)}" y2="${yy(v)}" stroke="var(--line)"/><text x="${L-8}" y="${yy(v)+4}" text-anchor="end">${esc(t.compact(v))}</text>`}
+  const xs=[1,2,5,10,20].find(s=>Y/s<=(W<520?5:10))||Math.ceil(Y/8);
+  for(let y=0;y<=Y;y+=xs){g+=`<text x="${x(y)}" y="${H-8}" text-anchor="middle">${esc(t.yr(y))}</text>`}
+  const line=k=>PTS.map((p,i)=>(i?'L':'M')+x(p.y).toFixed(1)+' '+yy(p[k]).toFixed(1)).join('');
+  const area=line('a')+`L${x(Y)} ${yy(0)}L${x(0)} ${yy(0)}Z`;
+  g+=`<path d="${area}" fill="color-mix(in srgb,var(--save) 22%,transparent)"/>`;
+  g+=`<path d="${line('a')}" fill="none" stroke="var(--save)" stroke-width="2.5"/>`;
+  g+=`<path d="${line('p')}" fill="none" stroke="var(--need)" stroke-width="2"/>`;
+  const h=hov==null?Y:hov,p=PTS[h];
+  if(hov!=null)g+=`<line x1="${x(h)}" x2="${x(h)}" y1="${Tp}" y2="${H-B}" stroke="var(--edge2)" stroke-dasharray="3 3"/>`;
+  g+=`<circle cx="${x(h)}" cy="${yy(p.a)}" r="5" fill="var(--save)" stroke="var(--panel)" stroke-width="2"/><circle cx="${x(h)}" cy="${yy(p.p)}" r="4" fill="var(--need)" stroke="var(--panel)" stroke-width="2"/>`;
+  svgEl.innerHTML=g;
+  $('readout').textContent=t.read(h,nt(p.a),nt(p.p));
+}
+const ro=new ResizeObserver(draw);ro.observe(svgEl);
+function pick(e){
+  const r=svgEl.getBoundingClientRect(),L=GL,R=16;
+  const f=(e.clientX-r.left-L)/(r.width-L-R);
+  hov=Math.max(0,Math.min(S.years,Math.round(f*S.years)));draw();
+}
+svgEl.addEventListener('pointermove',pick);
+svgEl.addEventListener('pointerdown',pick);
+svgEl.addEventListener('pointerleave',()=>{hov=null;draw()});
+$('rate').addEventListener('input',e=>{
+  const v=parseFloat(e.target.value.replace(/[^\d.\-]/g,''));
+  S.rate=isNaN(v)?0:Math.max(-20,Math.min(30,v));growth();save();
+});
+$('rate').addEventListener('blur',growth);
+$('years').addEventListener('input',e=>{
+  const v=digits(e.target.value);S.years=Math.max(1,Math.min(60,v||1));growth();save();
+});
+$('years').addEventListener('blur',growth);
+$('start').addEventListener('input',e=>{
+  S.start=digits(e.target.value);e.target.value=S.start?fmt(S.start):'';growth();save();
+});
+$('start').addEventListener('blur',growth);
 
 // print: lay out at A4 width, measure, scale to fit one page
 const PAGE_H=1110; // A4 height at 96dpi is ~1123px; keep a small safety margin
@@ -362,10 +496,11 @@ function preparePrint(){
   const d=new Date();
   $('pdate').textContent=tr().printed(d.toLocaleDateString(L==='zh'?'zh-TW':'en-US',{year:'numeric',month:'long',day:'numeric'}));
   root.classList.add('pm');
+  hov=null;draw();
   const h=$('wrap').scrollHeight;
   root.style.setProperty('--pz',Math.min(1,PAGE_H/h).toFixed(3));
 }
-function endPrint(){root.classList.remove('pm');root.style.removeProperty('--pz')}
+function endPrint(){root.classList.remove('pm');root.style.removeProperty('--pz');draw()}
 let printing=false;
 window.addEventListener('beforeprint',()=>{printing=true;preparePrint()});
 window.addEventListener('afterprint',()=>{printing=false;endPrint()});
